@@ -2437,63 +2437,6 @@ def api_health_telegram():
     return jsonify(out)
 
 
-@app.get("/api/health/telegram/test")
-def api_health_telegram_test():
-    if request.args.get("key") != "vn-debug-2026":
-        return jsonify({"ok": False}), 404
-    token = _telegram_token()
-    chat_id = _telegram_admin_chat()
-    if TELEGRAM_ADMIN_CHAT_ID:
-        source = "env"
-    elif DEFAULT_TELEGRAM_ADMIN_CHAT_ID:
-        source = "default"
-    else:
-        source = "setting"
-    out = {
-        "token_configured": bool(token),
-        "chat_source": source,
-        "chat_tail": str(chat_id)[-4:] if chat_id else "",
-        "chat_is_default": str(chat_id) == str(DEFAULT_TELEGRAM_ADMIN_CHAT_ID),
-        "chat_is_configured_default": bool(str(chat_id) == str(DEFAULT_TELEGRAM_ADMIN_CHAT_ID)),
-    }
-    if not token or not chat_id:
-        out["ok"] = False
-        out["error"] = "token_or_chat_not_configured"
-        return jsonify(out)
-    if request.args.get("send") != "1":
-        out["ok"] = bool(token and chat_id)
-        out["send_skipped"] = True
-        return jsonify(out)
-    payload = json.dumps({
-        "chat_id": str(chat_id),
-        "text": "Проверка уведомлений сайта Vanormous — заявки подключены.",
-        "disable_web_page_preview": True,
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        "https://api.telegram.org/bot" + token + "/sendMessage",
-        data=payload,
-        headers={"Content-Type": "application/json", "User-Agent": UA},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            j = json.loads(r.read().decode("utf-8", "replace"))
-        res = j.get("result") or {}
-        out["ok"] = bool(j.get("ok"))
-        out["message_id"] = res.get("message_id")
-        out["description"] = str(j.get("description") or "")[:200]
-    except urllib.error.HTTPError as exc:
-        try:
-            j = json.loads(exc.read().decode("utf-8", "replace"))
-            out["description"] = str(j.get("description") or "http_error")[:200]
-        except Exception:
-            out["description"] = "http_error"
-        out["ok"] = False
-    except Exception:
-        out["ok"] = False
-        out["description"] = "network_error"
-    return jsonify(out)
-
-
 @app.route("/<path:any_path>")
 def spa_fallback(any_path):
     if any_path.startswith("api/"):
