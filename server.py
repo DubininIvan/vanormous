@@ -1353,7 +1353,7 @@ def _telegram_token():
 
 
 def _telegram_admin_chat():
-    return TELEGRAM_ADMIN_CHAT_ID or (get_setting("telegram_admin_chat_id", "") or "") or DEFAULT_TELEGRAM_ADMIN_CHAT_ID
+    return TELEGRAM_ADMIN_CHAT_ID or DEFAULT_TELEGRAM_ADMIN_CHAT_ID or (get_setting("telegram_admin_chat_id", "") or "")
 
 
 def _send_email_sync(subject, body):
@@ -2412,6 +2412,8 @@ def api_health_telegram():
     out = {
         "token_configured": token_ok,
         "admin_chat_configured": bool(chat_id),
+        "admin_chat_source": "env" if TELEGRAM_ADMIN_CHAT_ID else ("default" if DEFAULT_TELEGRAM_ADMIN_CHAT_ID else "setting"),
+        "admin_chat_tail": str(chat_id)[-4:] if chat_id else "",
         "token_valid": False,
         "admin_chat_reachable": False,
     }
@@ -2443,10 +2445,10 @@ def api_health_telegram_test():
     chat_id = _telegram_admin_chat()
     if TELEGRAM_ADMIN_CHAT_ID:
         source = "env"
-    elif get_setting("telegram_admin_chat_id", ""):
-        source = "setting"
-    else:
+    elif DEFAULT_TELEGRAM_ADMIN_CHAT_ID:
         source = "default"
+    else:
+        source = "setting"
     out = {
         "token_configured": bool(token),
         "chat_source": source,
@@ -2457,6 +2459,10 @@ def api_health_telegram_test():
     if not token or not chat_id:
         out["ok"] = False
         out["error"] = "token_or_chat_not_configured"
+        return jsonify(out)
+    if request.args.get("send") != "1":
+        out["ok"] = bool(token and chat_id)
+        out["send_skipped"] = True
         return jsonify(out)
     payload = json.dumps({
         "chat_id": str(chat_id),
