@@ -2400,6 +2400,31 @@ def api_health_telegram():
     return jsonify(out)
 
 
+@app.get("/api/health/st-debug")
+def api_health_st_debug():
+    if request.args.get("key") != "vn-debug-2026":
+        return jsonify({"ok": False}), 404
+    try:
+        j = api_get("/v1/nfts", {"limit": 1})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)[:200]}), 502
+    items = j.get("items") or []
+    if not items:
+        return jsonify({"ok": True, "top_keys": sorted(j.keys()), "items": 0})
+    it = items[0]
+    listing = it.get("listing") or {}
+    def _pick(d):
+        res = {}
+        for k, v in d.items():
+            lk = str(k).lower()
+            if any(w in lk for w in ("market", "source", "exchange", "platform", "venue", "shop", "seller", "provider")):
+                res[k] = v if isinstance(v, (str, int, float, bool, type(None))) else str(v)[:200]
+        return res
+    return jsonify({"ok": True, "top_keys": sorted(j.keys()), "item_keys": sorted(it.keys()),
+                    "listing_keys": sorted(listing.keys()), "item_candidates": _pick(it),
+                    "listing_candidates": _pick(listing)})
+
+
 @app.route("/<path:any_path>")
 def spa_fallback(any_path):
     if any_path.startswith("api/"):
