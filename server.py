@@ -2404,8 +2404,9 @@ def api_health_telegram():
 def api_health_st_debug():
     if request.args.get("key") != "vn-debug-2026":
         return jsonify({"ok": False}), 404
+    slug = re.sub(r"[^a-z0-9\-]", "", (request.args.get("slug") or "resistancedog").lower())[:80] or "resistancedog"
     try:
-        j = api_get("/v1/nfts", {"limit": 1})
+        j = api_get("/v1/nfts", {"collection": slug, "for_sale": "true", "sort": "listing", "limit": 1})
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)[:200]}), 502
     items = j.get("items") or []
@@ -2420,9 +2421,11 @@ def api_health_st_debug():
             if any(w in lk for w in ("market", "source", "exchange", "platform", "venue", "shop", "seller", "provider")):
                 res[k] = v if isinstance(v, (str, int, float, bool, type(None))) else str(v)[:200]
         return res
-    return jsonify({"ok": True, "top_keys": sorted(j.keys()), "item_keys": sorted(it.keys()),
+    def _all(d):
+        return {k: (v if isinstance(v, (str, int, float, bool, type(None))) else str(v)[:160]) for k, v in d.items()}
+    return jsonify({"ok": True, "slug": slug, "top_keys": sorted(j.keys()), "item_keys": sorted(it.keys()),
                     "listing_keys": sorted(listing.keys()), "item_candidates": _pick(it),
-                    "listing_candidates": _pick(listing)})
+                    "listing_candidates": _pick(listing), "listing_all": _all(listing)})
 
 
 @app.route("/<path:any_path>")
