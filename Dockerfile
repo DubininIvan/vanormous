@@ -6,6 +6,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY server.py .
+COPY receipt_bot ./receipt_bot
 COPY static ./static
 
 ENV PORT=8080
